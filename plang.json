@@ -1,6 +1,125 @@
 {
  "wochen": [
   {
+   "kw": 49,
+   "jahr": 2026,
+   "tage": [
+    {
+     "label": "Méindeg, 30.11.",
+     "datum": "2026-11-30",
+     "kurz": "60 min easy + strides",
+     "zeilen": [
+      {
+       "t": "60 min easy + strides"
+      }
+     ],
+     "plan": "60min easy + strides"
+    },
+    {
+     "label": "Dënschdeg, 01.12.",
+     "datum": "2026-12-01",
+     "kurz": "",
+     "zeilen": [
+      {
+       "t": "(fräi / näischt agedroen)"
+      }
+     ],
+     "plan": ""
+    },
+    {
+     "label": "Mëttwoch, 02.12.",
+     "datum": "2026-12-02",
+     "kurz": "4km",
+     "zeilen": [
+      {
+       "t": "4km"
+      },
+      {
+       "t": "4-5x(1200-800) (45s-75s)"
+      },
+      {
+       "t": "2km"
+      },
+      {
+       "t": "Mobility"
+      }
+     ],
+     "plan": "4km; 4-5x(1200-800) (45s-75s); 2km"
+    },
+    {
+     "label": "Donneschdeg, 03.12.",
+     "datum": "2026-12-03",
+     "kurz": "",
+     "zeilen": [
+      {
+       "t": "(fräi / näischt agedroen)"
+      }
+     ],
+     "plan": ""
+    },
+    {
+     "label": "Freideg, 04.12.",
+     "datum": "2026-12-04",
+     "kurz": "4km",
+     "zeilen": [
+      {
+       "t": "4km"
+      },
+      {
+       "t": "5x60s hills"
+      },
+      {
+       "t": "90s"
+      },
+      {
+       "t": "6 min threshold"
+      },
+      {
+       "t": "90s"
+      },
+      {
+       "t": "5x30s hills"
+      },
+      {
+       "t": "90s"
+      },
+      {
+       "t": "6 min threshold"
+      },
+      {
+       "t": "2km"
+      },
+      {
+       "t": "Stabi"
+      }
+     ],
+     "plan": "4km; 5x60s hills; 90s; 6min threshold; 90s; 5x30s hills; 90s; 6min threshold; 2km"
+    },
+    {
+     "label": "Samschdeg, 05.12.",
+     "datum": "2026-12-05",
+     "kurz": "",
+     "zeilen": [
+      {
+       "t": "(fräi / näischt agedroen)"
+      }
+     ],
+     "plan": ""
+    },
+    {
+     "label": "Sonndeg, 06.12.",
+     "datum": "2026-12-06",
+     "kurz": "Longrun",
+     "zeilen": [
+      {
+       "t": "Longrun"
+      }
+     ],
+     "plan": ""
+    }
+   ]
+  },
+  {
    "kw": 48,
    "jahr": 2026,
    "tage": [
