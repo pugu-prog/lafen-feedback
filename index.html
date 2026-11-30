@@ -526,6 +526,14 @@
     if (p.length > 3 || p.some(x => x === '' || isNaN(x))) return NaN;
     return p.reduce((a, x) => a * 60 + Number(x), 0);
   };
+  // pace fields only: "4:50:00" would mean 4 h 50 min per km – impossible, so it is m:ss:hundredths → "4:50,0"
+  const PACE_KEYS = ['paceThr', 'rPaceMin', 'rPaceMax'];
+  const fixPace = raw => {
+    const m = String(raw ?? '').match(/^\s*(\d{1,2}):([0-5]\d):(\d{2}(?:[.,]\d*)?)\s*$/);
+    if (!m || !(secs(raw) >= 3600)) return raw;
+    const frac = m[3].replace(/\D/g, '').replace(/0+$/, '');
+    return Number(m[1]) + ':' + m[2] + ',' + (frac || '0');
+  };
   // distance → metres
   const NAMED = { hm: 21097.5, hallefmarathon: 21097.5, halbmarathon: 21097.5, halfmarathon: 21097.5,
                   semimarathon: 21097.5, marathon: 42195, meil: 1609.344, mile: 1609.344 };
@@ -623,6 +631,7 @@
              qMin: own('rPhrMin', hrThr - 30), qMax: own('rPhrMax', hrThr + 10) };
   }
   function calc() {
+    PACE_KEYS.forEach(k => { S[k] = fixPace(S[k]); });     // typed or saved "4:50:00" (while typing, the field keeps its text)
     // PDF name: YYMMDD Num -- Ënnergrond -- Training
     let ymd = '';
     if (S.date) { const [y, m, d] = S.date.split('-'); ymd = y.slice(2) + m + d; }
@@ -734,6 +743,7 @@
   });
   document.addEventListener('focusin', e => { if (e.target.classList?.contains('tm') || e.target.classList?.contains('dst')) e.target.value = rawOf(e.target) ?? ''; });
   document.addEventListener('focusout', () => setTimeout(showTimes));
+  document.addEventListener('change', e => { if (PACE_KEYS.includes(e.target.dataset?.k)) setTimeout(calc); });   // own MIN/MAX: show the corrected value
 
   document.addEventListener('input', e => {
     const el = e.target;
