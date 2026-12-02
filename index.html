@@ -129,7 +129,12 @@
   textarea { min-height: 70px; resize: vertical; }
   .summary { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; color: #333; font-size: 13px; }
   .summary b { font-variant-numeric: tabular-nums; }
+  .scale { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .scale button { min-width: 30px; padding: 4px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--input); font: inherit; cursor: pointer; }
+  .scale button.on { background: var(--sb-blue); color: #fff; border-color: var(--sb-blue); }
+  .scale input { width: 64px; flex: none; background: var(--calc); }
   .printonly, .commentprint { display: none; }
+  @media print { .scale button { display: none; } }
   .tip { color: var(--muted); font-size: 12px; margin-top: 18px; }
   .wxnote { font-size: 12px; color: var(--muted); }
 
@@ -294,6 +299,11 @@
     <label for="partner">Trainingspartner</label>
     <input id="partner" data-k="partner" autocorrect="off" spellcheck="false" class="span3">
     <span style="grid-column: span 2"></span>
+
+    <label>Motivatioun</label>
+    <div class="span5 scale" data-scale="motivation" title="Fräiwëlleg: 0 = guer net, 10 = voll motivéiert. Nach eng Kéier tippen läscht."></div>
+    <label>Zefriddenheet mam Training</label>
+    <div class="span5 scale" data-scale="zufriedenheit" title="Fräiwëlleg: 0 = guer net zefridden, 10 = voll zefridden. Nach eng Kéier tippen läscht."></div>
 
     <label for="place">Plaz</label>
     <input id="place" data-k="place" autocorrect="off" spellcheck="false" class="span3" placeholder="Diekirch" title="Fir d'Wieder; bei engem FIT-Import gëtt d'GPS-Startplaz geholl">
@@ -495,7 +505,7 @@
   const defaults = () => ({
     name:'', paceThr:'', hrThr:'', date:new Date().toISOString().slice(0,10), clock:'',
     training:'', surface:'', shoe:'', shoeBrand:'', shoeModel:'', shoeVer:'', nutrition:'', partner:'', temp:'', wind:'',
-    lacMin:'1,5', lacMax:'5,0', rPaceMin:'', rPaceMax:'', rHrMin:'', rHrMax:'', rPhrMin:'', rPhrMax:'', tenths:false, intDist:false, hrLag:0, comment:'', place:'Diekirch', wxLat:'', wxLon:'', wxAuto:null,
+    lacMin:'1,5', lacMax:'5,0', rPaceMin:'', rPaceMax:'', rHrMin:'', rHrMax:'', rPhrMin:'', rPhrMax:'', tenths:false, intDist:false, hrLag:0, comment:'', motivation:'', zufriedenheit:'', place:'Diekirch', wxLat:'', wxLon:'', wxAuto:null,
     reps: Array.from({length:6}, blankRep)
   });
 
@@ -720,6 +730,25 @@
     });
     $('tenths').checked = !!S.tenths;
     $('intDist').checked = !!S.intDist;
+    showScales();
+  }
+  // ---------- scales 0–10 (Motivatioun, Zefriddenheet), optional ----------
+  const scaleVal = v => { const n = parseInt(v, 10); return (v === '' || v == null || !(n >= 0 && n <= 10)) ? '' : n; };
+  document.querySelectorAll('.scale').forEach(box => {
+    const k = box.dataset.scale;
+    box.innerHTML = Array.from({ length: 11 }, (_, i) => `<button type="button" data-v="${i}">${i}</button>`).join('') + '<input readonly tabindex="-1" aria-label="Wäert">';
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const v = +b.dataset.v; S[k] = scaleVal(S[k]) === v ? '' : v;
+      showScales(); calc();
+    });
+  });
+  function showScales() {
+    document.querySelectorAll('.scale').forEach(box => {
+      const v = scaleVal(S[box.dataset.scale]);
+      box.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === v));
+      box.querySelector('input').value = v === '' ? '–' : v + '/10';
+    });
   }
   $('tenths').onchange = e => { S.tenths = e.target.checked; calc(); showTimes(); };
   $('intDist').onchange = e => { S.intDist = e.target.checked; calc(); showTimes(); };
@@ -2523,6 +2552,18 @@
   fetch(SHOES_URL).then(r => r.ok ? r.json() : {}).then(j => { SHOES = j.brands || {}; }).catch(() => {}).finally(initShoes);
   window.lafenImport = { importFile, parsePlan, parseLaps, parseFIT, evaluate, mergePlan, combine };   // for testing
   // for the SauerBeen app: a FIT/TCX/GPX/ZIP file shared to the app is handed over as base64 → import dialog
+  // for the SauerBeen app: read / prefill the form (nothing is sent anywhere)
+  window.sbBewertung = {
+    type: 'form',
+    get() {
+      const o = {}; document.querySelectorAll('[data-k]').forEach(el => { o[el.dataset.k] = S[el.dataset.k] ?? ''; });
+      return Object.assign(o, { type: 'form', motivation: scaleVal(S.motivation), zufriedenheit: scaleVal(S.zufriedenheit) });
+    },
+    set(v = {}) {
+      for (const [k, x] of Object.entries(v)) if (k !== 'type' && k in S && typeof S[k] !== 'object') S[k] = (k === 'motivation' || k === 'zufriedenheit') ? scaleVal(x) : x;
+      fillMeta(); calc(); showTimes(); return this.get();
+    }
+  };
   window.SauerBeen = {
     importFile(base64, name = 'aktivitaet.fit') {
       const bin = atob(base64), u = new Uint8Array(bin.length);
