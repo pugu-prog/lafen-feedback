@@ -304,6 +304,8 @@
     <div class="span5 scale" data-scale="motivation" title="Fräiwëlleg: 0 = guer net, 10 = voll motivéiert. Nach eng Kéier tippen läscht."></div>
     <label>Zefriddenheet mam Training</label>
     <div class="span5 scale" data-scale="zufriedenheit" title="Fräiwëlleg: 0 = guer net zefridden, 10 = voll zefridden. Nach eng Kéier tippen läscht."></div>
+    <label>Ustrengung</label>
+    <div class="span5 scale" data-scale="ustrengung" title="Fräiwëlleg: Wéi ustrengend war d'Training? 0 = guer net, 10 = maximal. Nach eng Kéier tippen läscht."></div>
 
     <label for="place">Plaz</label>
     <input id="place" data-k="place" autocorrect="off" spellcheck="false" class="span3" placeholder="Diekirch" title="Fir d'Wieder; bei engem FIT-Import gëtt d'GPS-Startplaz geholl">
@@ -505,7 +507,7 @@
   const defaults = () => ({
     name:'', paceThr:'', hrThr:'', date:new Date().toISOString().slice(0,10), clock:'',
     training:'', surface:'', shoe:'', shoeBrand:'', shoeModel:'', shoeVer:'', nutrition:'', partner:'', temp:'', wind:'',
-    lacMin:'1,5', lacMax:'5,0', rPaceMin:'', rPaceMax:'', rHrMin:'', rHrMax:'', rPhrMin:'', rPhrMax:'', tenths:false, intDist:false, hrLag:0, comment:'', motivation:'', zufriedenheit:'', place:'Diekirch', wxLat:'', wxLon:'', wxAuto:null,
+    lacMin:'1,5', lacMax:'5,0', rPaceMin:'', rPaceMax:'', rHrMin:'', rHrMax:'', rPhrMin:'', rPhrMax:'', tenths:false, intDist:false, hrLag:0, comment:'', motivation:'', zufriedenheit:'', ustrengung:'', place:'Diekirch', wxLat:'', wxLon:'', wxAuto:null,
     reps: Array.from({length:6}, blankRep)
   });
 
@@ -732,7 +734,7 @@
     $('intDist').checked = !!S.intDist;
     showScales();
   }
-  // ---------- scales 0–10 (Motivatioun, Zefriddenheet), optional ----------
+  // ---------- scales 0–10 (Motivatioun, Zefriddenheet, Ustrengung), optional ----------
   const scaleVal = v => { const n = parseInt(v, 10); return (v === '' || v == null || !(n >= 0 && n <= 10)) ? '' : n; };
   document.querySelectorAll('.scale').forEach(box => {
     const k = box.dataset.scale;
@@ -2557,10 +2559,10 @@
     type: 'form',
     get() {
       const o = {}; document.querySelectorAll('[data-k]').forEach(el => { o[el.dataset.k] = S[el.dataset.k] ?? ''; });
-      return Object.assign(o, { type: 'form', motivation: scaleVal(S.motivation), zufriedenheit: scaleVal(S.zufriedenheit) });
+      return Object.assign(o, { type: 'form', motivation: scaleVal(S.motivation), zufriedenheit: scaleVal(S.zufriedenheit), ustrengung: scaleVal(S.ustrengung) });
     },
     set(v = {}) {
-      for (const [k, x] of Object.entries(v)) if (k !== 'type' && k in S && typeof S[k] !== 'object') S[k] = (k === 'motivation' || k === 'zufriedenheit') ? scaleVal(x) : x;
+      for (const [k, x] of Object.entries(v)) if (k !== 'type' && k in S && typeof S[k] !== 'object') S[k] = ['motivation', 'zufriedenheit', 'ustrengung'].includes(k) ? scaleVal(x) : x;
       fillMeta(); calc(); showTimes(); return this.get();
     }
   };
