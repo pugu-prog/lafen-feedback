@@ -309,7 +309,7 @@
 
     <label for="place">Plaz</label>
     <input id="place" data-k="place" autocorrect="off" spellcheck="false" class="span3" placeholder="Diekirch" title="Fir d'Wieder; bei engem FIT-Import gëtt d'GPS-Startplaz geholl">
-    <span style="grid-column: span 2"></span>
+    <label class="tgl noprint" style="grid-column: span 2" title="Training an der Hal: ouni Plaz, Temperatur a Loft (op dem PDF steet „Indoor“ bei Plaz). E FIT-Fichier vun enger Indoor-Aktivitéit oder e Lafen ouni GPS setzt dësen Haken och selwer."><input type="checkbox" id="indoor"> Indoor (Hal)</label>
     <label for="temp">Temperatur</label>
     <div class="unit"><input id="temp" data-k="temp" class="num" inputmode="decimal"><span>°C</span></div>
     <span></span><span></span>
@@ -507,7 +507,7 @@
   const defaults = () => ({
     name:'', paceThr:'', hrThr:'', date:new Date().toISOString().slice(0,10), clock:'',
     training:'', surface:'', shoe:'', shoeBrand:'', shoeModel:'', shoeVer:'', nutrition:'', partner:'', temp:'', wind:'',
-    lacMin:'1,5', lacMax:'5,0', rPaceMin:'', rPaceMax:'', rHrMin:'', rHrMax:'', rPhrMin:'', rPhrMax:'', tenths:false, intDist:false, hrLag:0, comment:'', motivation:'', zufriedenheit:'', ustrengung:'', place:'Diekirch', wxLat:'', wxLon:'', wxAuto:null,
+    lacMin:'1,5', lacMax:'5,0', rPaceMin:'', rPaceMax:'', rHrMin:'', rHrMax:'', rPhrMin:'', rPhrMax:'', tenths:false, intDist:false, hrLag:0, indoor:false, comment:'', motivation:'', zufriedenheit:'', ustrengung:'', place:'Diekirch', wxLat:'', wxLon:'', wxAuto:null,
     reps: Array.from({length:6}, blankRep)
   });
 
@@ -719,7 +719,7 @@
     if (repT) parts.push(`Belaaschtungszäit: <b>${fmtHMS(repT)}</b>`);
     $('summary').innerHTML = parts.join('');
     $('commentPrint').textContent = S.comment;
-    if (!wxBusy) $('wxNote').textContent = wxIsAuto() ? `Temperatur a Wand vun Open-Meteo (${S.wxAuto.src}). Selwer iwwerschreiwen geet ëmmer.` : '';
+    if (!wxBusy) $('wxNote').textContent = S.indoor ? 'Indoor (Hal): Plaz, Temperatur a Loft bleiwen eidel, et gëtt kee Wieder gesicht.' : wxIsAuto() ? `Temperatur a Wand vun Open-Meteo (${S.wxAuto.src}). Selwer iwwerschreiwen geet ëmmer.` : '';
     S.shoe = [S.shoeBrand, S.shoeModel, S.shoeVer].map(x => String(x || '').trim()).filter(Boolean).join(' ');
 
     try { localStorage.setItem(STORE, JSON.stringify(S)); } catch {}
@@ -732,7 +732,15 @@
     });
     $('tenths').checked = !!S.tenths;
     $('intDist').checked = !!S.intDist;
+    $('indoor').checked = !!S.indoor; applyIndoor();
     showScales();
+  }
+  // hall training: no place, temperature or wind (the place field shows "Indoor" – the PDF is built from what the fields show)
+  function applyIndoor() {
+    const on = !!S.indoor;
+    ['place', 'temp', 'wind'].forEach(id => { $(id).readOnly = on; $(id).tabIndex = on ? -1 : 0; });
+    if (on) { $('place').value = 'Indoor'; $('temp').value = ''; $('wind').value = ''; }
+    else { $('place').value = S.place ?? ''; $('temp').value = S.temp ?? ''; $('wind').value = S.wind ?? ''; }
   }
   // ---------- scales 0–10 (Motivatioun, Zefriddenheet, Ustrengung), optional ----------
   const scaleVal = v => { const n = parseInt(v, 10); return (v === '' || v == null || !(n >= 0 && n <= 10)) ? '' : n; };
@@ -754,6 +762,12 @@
   }
   $('tenths').onchange = e => { S.tenths = e.target.checked; calc(); showTimes(); };
   $('intDist').onchange = e => { S.intDist = e.target.checked; calc(); showTimes(); };
+  $('indoor').onchange = e => {
+    S.indoor = e.target.checked;
+    if (S.indoor) { S.temp = S.wind = ''; S.wxLat = S.wxLon = ''; S.wxAuto = null; }
+    applyIndoor(); calc();
+    if (!S.indoor) maybeWeather();                                     // back outdoors: weather for the place again
+  };
   // time fields are shown formatted (m:ss,0, or m:ss,00 when hundredths were typed) when not being
   // edited; the typed value is kept unrounded and used for all calculations
   const rawOf = el => el.dataset.k ? S[el.dataset.k] : S.reps[el.dataset.r][el.dataset.f];
@@ -1607,7 +1621,7 @@
         if (def.g === 128 && v[1] != null && meta.temp == null) {          // weather from the phone (0 = current report)
           if (v[0] == null || v[0] === 0) { meta.temp = v[1]; if (v[4] != null) meta.wind = v[4] / 1000 * 3.6; }
         }
-        if (def.g === 18) { if (v[2] != null) meta.start ??= v[2]; if (v[57] != null) meta.sensorTemp ??= v[57]; }
+        if (def.g === 18) { if (v[2] != null) meta.start ??= v[2]; if (v[57] != null) meta.sensorTemp ??= v[57]; if (v[5] != null) meta.sport = v[5]; if (v[6] === 1 || v[6] === 45) meta.indoor = true; }   // sub sport: treadmill / indoor running
         if (def.g === 34 && v[5] != null && v[253] != null) meta.tzOffset = v[5] - v[253];
         // lap end = its timestamp; some watches write the activity start there for every lap → start + elapsed time
         if (def.g === 19) { const t0 = v[253] ?? ts, el = v[7] ?? v[8];
@@ -1618,6 +1632,7 @@
     }
     if (!laps.length) throw new Error('Am FIT-Fichier si keng Runden.');
     meta.start ??= laps[0].start;
+    if (meta.lat == null && meta.sport === 1) meta.indoor = true;      // a run without any GPS position: hall or treadmill
     // ---- pauses the laps do not show ----
     // (1) timer stopped (pause button, ≥ 10 s) and (2) standing still inside a lap (rest without stopping the watch):
     // both become a pause entry of their own; the running part keeps its timer time (hundredths)
@@ -1650,6 +1665,10 @@
     const hrBack = ts => (recs.find(r => r.ts >= ts && r.hr > 0) || {}).hr;
     const useInt = laps.some(l => l.intensity === 1 || l.intensity === 4) && laps.some(l => l.intensity === 0 || l.intensity == null);
     const out = [];
+    // manual laps that alternate running and walking back (strides in the hall): a walking lap (slower than 2 m/s) after a
+    // running lap is the rest as a whole. Its first seconds (running out, the watch lags) must not become a rep of their own.
+    const walk = l => l.d >= 60 && l.d / l.t >= 1 && l.d / l.t < 2 && l.t <= 300;     // standing rests are handled below
+    const walkBack = laps.filter((l, i) => i && walk(l) && !walk(laps[i - 1])).length >= 3;
     const pause = (t, a, b, back) => {          // HR: lowest recorded while resting, else the HR when running again
       const h = hrIn(a, b);
       out.push({ d: NaN, t, hrMin: h.length ? Math.min(...h) : hrBack(back), kind: 'pause', stop: true, a, b });
@@ -1663,7 +1682,7 @@
       const st = stops.find(x => x.a >= l.start - 2 && x.a < l.end);
       // recovery step of a workout on the watch: it already says this lap is the rest, so it stays one pause
       // (split into jog + stand, the last seconds of the rest were counted as part of the next rep)
-      if (intKind === 'pause' && !st) {
+      if ((intKind === 'pause' || walkBack && walk(l)) && !st) {
         const h = hrIn(l.start, l.end);
         out.push({ d: l.d, t: l.t, hrMin: h.length ? Math.min(...h) : (l.hrMin ?? l.hrAvg), kind: 'pause', stop: true, rest: true, a: l.start, b: l.end });
         continue;
@@ -1686,6 +1705,11 @@
       out.push({ d, t: l.t - lead - trail, hrAvg: l.hrAvg, hrMax: h.length ? Math.max(...h) : l.hrMax,
                  hrMin: h.length ? Math.min(...h) : l.hrMin, kind: intKind, a, b });
       if (trail) pause(trail, last, l.end, l.end);
+    }
+    // jogging back after the last stride (no walk before it, clearly longer than the strides) is no rep
+    if (walkBack && laps.length > 1 && !walk(laps[laps.length - 1]) && !walk(laps[laps.length - 2])) {
+      const ds = laps.slice(0, -1).filter(l => !walk(l)).map(l => l.d).sort((a, b) => a - b), x = out[out.length - 1];
+      if (x.kind !== 'pause' && laps[laps.length - 1].d > 1.3 * ds[(ds.length - 1) >> 1]) x.kind = 'skip';
     }
     // a few metres of walking after the last stop (e.g. 6 m) are no lap
     while (out.length && !(out[out.length - 1].kind === 'pause') && out[out.length - 1].d < 30) out.pop();
@@ -1872,6 +1896,7 @@
     if (m.temp != null) o.temp = String(m.temp);
     if (m.lat != null && m.lon != null) { o.lat = m.lat; o.lon = m.lon; }
     if (m.wind != null) o.wind = dec(m.wind, 1).replace(/,0$/, '');
+    if (m.indoor) o.indoor = true;                                 // treadmill / indoor running (FIT sub sport)
     return o;
   };
   const metaText = m => {
@@ -1879,7 +1904,8 @@
     if (o.date) parts.push(`${o.date.split('-').reverse().join('.')} ${o.clock}`);
     if (o.temp) parts.push(`${o.temp} °C`);
     if (o.wind) parts.push(`Wand ${o.wind} km/h`);
-    if (m && m.temp == null) parts.push(m.sensorTemp != null ? `keng Wiederdonnéeën (Auer-Sensor ${m.sensorTemp} °C, net iwwerholl)` : 'keng Wiederdonnéeën');
+    if (o.indoor) parts.push('Indoor-Aktivitéit erkannt (ouni Plaz a Wieder)');
+    else if (m && m.temp == null) parts.push(m.sensorTemp != null ? `keng Wiederdonnéeën (Auer-Sensor ${m.sensorTemp} °C, net iwwerholl)` : 'keng Wiederdonnéeën');
     return parts.length ? ' ' + parts.join(' · ') + '.' : '';
   };
 
@@ -1896,11 +1922,13 @@
   async function takeMeta(m) {
     const mf = metaFields(m);
     if (!mf.date) return '';
+    if (mf.indoor) S.indoor = true;
     S.date = mf.date; S.clock = mf.clock;
     // weather of the last training must not stay: the file's own values (Garmin), else Open-Meteo fills them anew
-    S.temp = mf.temp || ''; S.wind = mf.wind || ''; S.wxAuto = null;
+    S.temp = S.indoor ? '' : mf.temp || ''; S.wind = S.indoor ? '' : mf.wind || ''; S.wxAuto = null;
     let place = '';
-    if (mf.lat != null) { S.wxLat = mf.lat; S.wxLon = mf.lon; place = await placeName(mf.lat, mf.lon); if (place) S.place = place; }
+    if (S.indoor) S.wxLat = S.wxLon = '';
+    else if (mf.lat != null) { S.wxLat = mf.lat; S.wxLon = mf.lon; place = await placeName(mf.lat, mf.lon); if (place) S.place = place; }
     fillMeta(); calc(); maybeWeather();
     return place;
   }
@@ -1928,8 +1956,9 @@
     // date / time / weather from a FIT file: today's default date is replaced, typed values are kept
     const mf = metaFields(impMeta);
     if (mf.date && (!S.date || S.date === defaults().date)) S.date = mf.date;
-    for (const k of ['clock', 'temp', 'wind']) if (mf[k] && !S[k]) S[k] = mf[k];
-    if (impMeta) { S.wxLat = mf.lat ?? ''; S.wxLon = mf.lon ?? ''; }   // weather for where the activity started
+    if (mf.indoor) S.indoor = true;
+    for (const k of ['clock', 'temp', 'wind']) if (mf[k] && !S[k] && !(S.indoor && k !== 'clock')) S[k] = mf[k];
+    if (impMeta) { S.wxLat = S.indoor ? '' : mf.lat ?? ''; S.wxLon = S.indoor ? '' : mf.lon ?? ''; }   // weather for where the activity started
     fillMeta(); buildRows(); calc(); showTimes(); maybeWeather();
     return true;
   }
@@ -2058,6 +2087,14 @@
     }
     return { found: groups.length, entries: out };
   }
+  // in the hall the watch only estimates the distance: when the number of running laps fits the plan exactly,
+  // the planned distances count (6x100m, although the watch says 68 m)
+  function indoorReps(laps, plan) {
+    const want = plan.filter(e => e.type === 'rep').map(e => metres(e.dist)), got = laps.filter(e => e.type === 'rep');
+    if (got.length !== want.length || !want.every(isFinite)) return null;
+    got.forEach((e, i) => e.dist = fmtNum(want[i]));
+    return laps;
+  }
   // option „Puls-Nolaf“ (test): the heart rate lags behind. After a rep it still rises for a few seconds, after a rest it
   // still falls while the next rep has started. Max HR of a rep / Min HR of a pause then look N s further (FIT files only).
   let lapRecs = null;
@@ -2085,6 +2122,8 @@
       if (nPlan) {
         const m = mergePlan(lapSlot, plan.entries);
         if (m.entries) { entries = m.entries; msg = `${auto}. Plang „${plan.summary}“: ${m.found} Reps an de Runde fonnt, d'Runden dertëscht sinn d'Pausen.`; }
+        else if (metaFields(impMeta).indoor && indoorReps(copy(), plan.entries)) {
+               entries = indoorReps(copy(), plan.entries); msg = `${auto}. Indoor: ${nPlan} Reps fonnt, d'Distanzen aus dem Plang „${plan.summary}“ (an der Hal moosst d'Auer se net genee).`; }
         else if (/^GPX/.test(lapSrc)) { entries = copy(); err = true; msg = `${auto}. De Plang „${plan.summary}“ ka net an de km-Splits gesicht ginn.`; }
         else { entries = copy(); err = true;
                msg = `${auto}. De Plang „${plan.summary}“ passt net op d'Runden (${m.found} vu ${nPlan} Reps fonnt), dofir automatesch Erkennung. Plang verbesseren oder eidel maachen.`; }
@@ -2453,7 +2492,7 @@
   let wxTimer = 0, wxReq = 0, wxBusy = false;
   function wxIsAuto() { return !!(S.wxAuto && S.temp === S.wxAuto.temp && S.wind === S.wxAuto.wind); }
   async function maybeWeather() {
-    if (!S.date || !S.clock) return;
+    if (!S.date || !S.clock || S.indoor) return;
     const auto = wxIsAuto();
     if (!auto && S.temp && S.wind) return;                              // typed by the runner → keep
     const when = new Date(S.date + 'T' + S.clock);
