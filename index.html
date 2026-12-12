@@ -183,6 +183,7 @@
   #imp h2 { font: 900 20px "Titillium Web", Inter, sans-serif; color: var(--sb-blue); text-transform: uppercase; margin: 0 0 4px; }
   #imp .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
   #imp .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0; }
+  #imp .row[hidden] { display: none; }
   #imp .row label { display: inline-flex; gap: 5px; align-items: center; }
   #imp .row input[type=radio] { width: auto; }
   #impStatus { font-size: 13px; color: var(--sb-blue); min-height: 18px; }
@@ -479,6 +480,11 @@
   <div class="row" id="impRoundRow" hidden>
     <label><input type="checkbox" id="impRound" style="width:auto"> GPS-Distanz vun de Reps op déi ronn Distanz setzen (Piste: 1612 m → 1600 m)</label>
   </div>
+  <div class="row" id="impDistRow" hidden title="An der Hal schätzt d'Auer d'Distanz just. Wat hei steet, gëllt fir all Rep; Zäiten a Pause bleiwe wéi gemooss. „100“ oder „6x100“. Eidel = Distanz vun der Auer (oder aus dem Plang).">
+    <label for="impDist">Distanz pro Rep (Hal)</label>
+    <input id="impDist" inputmode="decimal" autocomplete="off" placeholder="z.B. 100" style="width:110px">
+    <span>m</span>
+  </div>
   <div class="row" id="impLagRow" hidden title="De Puls reagéiert verspéit: nom Enn vun der Rep klëmmt e nach, no der Paus fält e nach. Just fir FIT-Dateien.">
     <label><input type="checkbox" id="impLag" style="width:auto"> Puls-Nolaf (Test): Max HR vun der Rep a Min HR vun der Paus</label>
     <select id="impLagS" aria-label="Sekonnen" style="width:auto"><option>5</option><option selected>10</option><option>15</option><option>20</option></select>
@@ -507,7 +513,7 @@
   const defaults = () => ({
     name:'', paceThr:'', hrThr:'', date:new Date().toISOString().slice(0,10), clock:'',
     training:'', surface:'', shoe:'', shoeBrand:'', shoeModel:'', shoeVer:'', nutrition:'', partner:'', temp:'', wind:'',
-    lacMin:'1,5', lacMax:'5,0', rPaceMin:'', rPaceMax:'', rHrMin:'', rHrMax:'', rPhrMin:'', rPhrMax:'', tenths:false, intDist:false, hrLag:0, indoor:false, comment:'', motivation:'', zufriedenheit:'', ustrengung:'', place:'Diekirch', wxLat:'', wxLon:'', wxAuto:null,
+    lacMin:'1,5', lacMax:'5,0', rPaceMin:'', rPaceMax:'', rHrMin:'', rHrMax:'', rPhrMin:'', rPhrMax:'', tenths:false, intDist:false, hrLag:0, indoor:false, indoorAuto:false, comment:'', motivation:'', zufriedenheit:'', ustrengung:'', place:'Diekirch', wxLat:'', wxLon:'', wxAuto:null,
     reps: Array.from({length:6}, blankRep)
   });
 
@@ -763,7 +769,7 @@
   $('tenths').onchange = e => { S.tenths = e.target.checked; calc(); showTimes(); };
   $('intDist').onchange = e => { S.intDist = e.target.checked; calc(); showTimes(); };
   $('indoor').onchange = e => {
-    S.indoor = e.target.checked;
+    S.indoorAuto = false; S.indoor = e.target.checked;
     if (S.indoor) { S.temp = S.wind = ''; S.wxLat = S.wxLon = ''; S.wxAuto = null; }
     applyIndoor(); calc();
     if (!S.indoor) maybeWeather();                                     // back outdoors: weather for the place again
@@ -1922,7 +1928,9 @@
   async function takeMeta(m) {
     const mf = metaFields(m);
     if (!mf.date) return '';
-    if (mf.indoor) S.indoor = true;
+    // a tick set by a hall file is taken back by the next file with GPS; a tick set by hand stays
+    if (mf.indoor) { if (!S.indoor) S.indoor = S.indoorAuto = true; }
+    else if (S.indoorAuto && mf.lat != null) S.indoor = S.indoorAuto = false;
     S.date = mf.date; S.clock = mf.clock;
     // weather of the last training must not stay: the file's own values (Garmin), else Open-Meteo fills them anew
     S.temp = S.indoor ? '' : mf.temp || ''; S.wind = S.indoor ? '' : mf.wind || ''; S.wxAuto = null;
@@ -1956,7 +1964,7 @@
     // date / time / weather from a FIT file: today's default date is replaced, typed values are kept
     const mf = metaFields(impMeta);
     if (mf.date && (!S.date || S.date === defaults().date)) S.date = mf.date;
-    if (mf.indoor) S.indoor = true;
+    if (mf.indoor && !S.indoor) S.indoor = S.indoorAuto = true;
     for (const k of ['clock', 'temp', 'wind']) if (mf[k] && !S[k] && !(S.indoor && k !== 'clock')) S[k] = mf[k];
     if (impMeta) { S.wxLat = S.indoor ? '' : mf.lat ?? ''; S.wxLon = S.indoor ? '' : mf.lon ?? ''; }   // weather for where the activity started
     fillMeta(); buildRows(); calc(); showTimes(); maybeWeather();
@@ -1991,6 +1999,7 @@
     if (p !== 'type') { ent[p] = e.target.value; return; }
     ent.type = e.target.value; tr.className = 't-' + ent.type;
     if (ent.hrs.length) ent.hr = String(ent.type === 'pause' ? Math.min(...ent.hrs) : Math.max(...ent.hrs));
+    if (repDist() && isFinite(ent.gps)) ent.dist = fmtNum(ent.type === 'rep' ? repDist() : Math.round(ent.gps * 10) / 10);
     lagHR([ent]);
     tr.querySelector('[data-p=hr]').value = ent.hr;
     renderPreview();
@@ -2095,6 +2104,18 @@
     got.forEach((e, i) => e.dist = fmtNum(want[i]));
     return laps;
   }
+  // field „Distanz pro Rep (Hal)“: "100", "100 m" or "6x100" → 100; empty = the distances of the watch / the plan
+  function repDist() {
+    if ($('impDistRow').hidden && !(S.indoor || impMeta?.indoor)) return 0;
+    const m = $('impDist').value.trim().toLowerCase().split(/x|×|\*|mol/).pop().match(/^\s*(\d+(?:[.,]\d+)?)\s*(km|m)?\s*$/);
+    const d = m ? parseFloat(m[1].replace(',', '.')) * (m[2] === 'km' ? 1000 : 1) : 0;
+    return d >= 10 ? d : 0;
+  }
+  function setRepDist(list) {
+    const d = repDist();
+    if (d) list.forEach(e => { if (e.type === 'rep') e.dist = fmtNum(d); });
+  }
+  $('impDist').oninput = () => combine();
   // option „Puls-Nolaf“ (test): the heart rate lags behind. After a rep it still rises for a few seconds, after a rest it
   // still falls while the next rep has started. Max HR of a rep / Min HR of a pause then look N s further (FIT files only).
   let lapRecs = null;
@@ -2131,6 +2152,7 @@
         entries = copy();
         msg = `${auto}, dovun ${entries.filter(e => e.type === 'rep').length} Reps (automatesch erkannt). Méi sécher mam Plang derbäi (Feld 1 oder als Text, z.B. „4x1600 (60s)“); bei Hills ëmmer.`;
       }
+      setRepDist(entries);
       lagHR(entries);
       if (+S.hrLag && lapRecs) msg += ` Puls-Nolaf: HR ${S.hrLag} s méi wäit gesicht.`;
       msg += lapInfo + dTxt;
@@ -2142,6 +2164,7 @@
       if ($('impPlan').value.trim()) { msg = 'Keng Reps am Plang fonnt.'; err = true; }
     }
     if (msg || err) status(msg + unreadText(plan.unread) + (entries.length ? ' W.e.gl. kontrolléieren.' : ''), err);
+    $('impDistRow').hidden = !(lapSlot && (S.indoor || impMeta?.indoor));
     // what each of the two parts holds
     $('gotPlan').textContent = nPlan ? '✓ ' + (planName ? planName + ': ' : '') + plan.summary : planName ? planName + ': keng Reps fonnt' : '';
     $('gotLaps').textContent = lapSlot ? `✓ ${lapName || lapSrc} · ${lapSlot.length} Ronnen` : '';
@@ -2242,6 +2265,7 @@
     // only while the table is still empty: with reps already in it, "Training" belongs to THAT session (an old plan would be forced onto the new laps)
     $('impPlan').value = !hasData() && hasXPlan(S.training) ? S.training.replace(/\s+\+\s+/g, '; ') : '';
     renderPreview();
+    $('impDist').value = ''; $('impDistRow').hidden = true;
     $('impRoundRow').hidden = true; $('impRound').checked = false;
     lapRecs = null; $('impLagRow').hidden = true; $('impLag').checked = +S.hrLag > 0; if (+S.hrLag) $('impLagS').value = String(S.hrLag);
     $('impFilePlan').value = $('impFileLaps').value = ''; stravaUi();
@@ -2306,6 +2330,7 @@
         lapSlot = lapsToEntries(laps); lapSrc = kind === 'gpx' ? 'GPX (km-Splits)' : 'Auer-Fichier'; lapName = file.name || lapSrc;
         lapRecs = laps.recs || null; $('impLagRow').hidden = !lapRecs;
         impMeta = laps.meta || null;
+        $('impDist').value = '';
         lapInfo = (impMeta?.stopped ? ' Pausen, wou d\'Auer gestoppt war oder wou s de stoe bliwwe bass, sinn eegen Zeilen.' : '') + metaText(impMeta);
         if (kind === 'gpx') lapInfo = ' ' + GPX_NOTE;
         const place = await takeMeta(impMeta);
