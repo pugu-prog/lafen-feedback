@@ -1,6 +1,125 @@
 {
  "wochen": [
   {
+   "kw": 51,
+   "jahr": 2026,
+   "tage": [
+    {
+     "label": "Méindeg, 14.12.",
+     "datum": "2026-12-14",
+     "kurz": "60 min easy + strides",
+     "zeilen": [
+      {
+       "t": "60 min easy + strides"
+      }
+     ],
+     "plan": "60min easy + strides"
+    },
+    {
+     "label": "Dënschdeg, 15.12.",
+     "datum": "2026-12-15",
+     "kurz": "",
+     "zeilen": [
+      {
+       "t": "(fräi / näischt agedroen)"
+      }
+     ],
+     "plan": ""
+    },
+    {
+     "label": "Mëttwoch, 16.12.",
+     "datum": "2026-12-16",
+     "kurz": "4km",
+     "zeilen": [
+      {
+       "t": "4km"
+      },
+      {
+       "t": "6-8x(500-400-300) (40s-30s) (75s serie)"
+      },
+      {
+       "t": "2km"
+      },
+      {
+       "t": "Mobility"
+      }
+     ],
+     "plan": "4km; 6-8x(500-400-300) (40s-30s) (75s serie); 2km"
+    },
+    {
+     "label": "Donneschdeg, 17.12.",
+     "datum": "2026-12-17",
+     "kurz": "",
+     "zeilen": [
+      {
+       "t": "(fräi / näischt agedroen)"
+      }
+     ],
+     "plan": ""
+    },
+    {
+     "label": "Freideg, 18.12.",
+     "datum": "2026-12-18",
+     "kurz": "4km",
+     "zeilen": [
+      {
+       "t": "4km"
+      },
+      {
+       "t": "2000m (racepace)"
+      },
+      {
+       "t": "2:00"
+      },
+      {
+       "t": "2x1600m (race pace bis 5s mei seier) emmer 2min"
+      },
+      {
+       "t": "3min"
+      },
+      {
+       "t": "2000m (racepace-10s)"
+      },
+      {
+       "t": "2min"
+      },
+      {
+       "t": "2x400m (75s) (seier mee kontrolleiert)"
+      },
+      {
+       "t": "2km auslaaf"
+      },
+      {
+       "t": "Stabi"
+      }
+     ],
+     "plan": "4km; 2000m (racepace); 2min; 2x1600m (2min); 3min; 2000m (racepace-10s); 2min; 2x400m (75s); 2km"
+    },
+    {
+     "label": "Samschdeg, 19.12.",
+     "datum": "2026-12-19",
+     "kurz": "",
+     "zeilen": [
+      {
+       "t": "(fräi / näischt agedroen)"
+      }
+     ],
+     "plan": ""
+    },
+    {
+     "label": "Sonndeg, 20.12.",
+     "datum": "2026-12-20",
+     "kurz": "Longrun",
+     "zeilen": [
+      {
+       "t": "Longrun"
+      }
+     ],
+     "plan": ""
+    }
+   ]
+  },
+  {
    "kw": 50,
    "jahr": 2026,
    "tage": [
